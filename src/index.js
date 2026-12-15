@@ -411,7 +411,9 @@ async function translate(request, env) {
         const data = await response.json()
         const first = data?.[0]
         translated = Array.isArray(first)
-          ? first.map((part) => (Array.isArray(part) ? part[0] ?? '' : String(part ?? ''))).join('')
+          ? Array.isArray(first[0])
+            ? first.map((part) => part[0] ?? '').join('')
+            : String(first[0] ?? '')
           : String(first ?? '')
       }
     } catch {
