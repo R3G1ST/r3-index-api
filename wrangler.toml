@@ -14,3 +14,6 @@ AUTO_INGEST = "true"
 binding = "DB"
 database_name = "r3-index"
 database_id = "59296809-ef4a-4509-ba35-888b757dda04"
+
+[triggers]
+crons = ["*/15 * * * *"]

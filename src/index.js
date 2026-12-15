@@ -512,7 +512,49 @@ async function adminStats(request, env) {
   return json({ stats, worker: await workerCounters(env) }, 200, env)
 }
 
+async function triggerIndex(env) {
+  if (!env.GITHUB_TOKEN) return
+  const now = Date.now()
+  if (env.DB) {
+    const last = await env.DB.prepare('SELECT value FROM meta WHERE key = ?')
+      .bind('lastIndexDispatch')
+      .first()
+    if (last && now - Number(last.value) < 10 * 60_000) return
+  }
+
+  const runsResponse = await github(
+    `/repos/${env.GITHUB_REPO}/actions/workflows/index.yml/runs?per_page=5`,
+    env,
+  )
+  if (runsResponse.ok) {
+    const data = await runsResponse.json()
+    const busy = (data.workflow_runs ?? []).some((run) =>
+      ['in_progress', 'queued', 'requested', 'waiting', 'pending'].includes(run.status),
+    )
+    if (busy) return
+  }
+
+  const response = await github(
+    `/repos/${env.GITHUB_REPO}/actions/workflows/index.yml/dispatches`,
+    env,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ref: 'main' }),
+    },
+  )
+  if (response.ok && env.DB) {
+    await env.DB.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)')
+      .bind('lastIndexDispatch', String(now))
+      .run()
+  }
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(triggerIndex(env))
+  },
+
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: cors(env) })
