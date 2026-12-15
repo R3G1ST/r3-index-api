@@ -382,26 +382,11 @@ async function translate(request, env) {
 
   const query = encodeURIComponent(text)
   let translated = ''
-  try {
-    const response = await fetch(
-      `https://translate.googleapis.com/translate_a/single?client=at&sl=auto&tl=${target}&dt=t&q=${query}`,
-      {
-        headers: { 'user-agent': 'Mozilla/5.0 (compatible; R3Index/1.0)' },
-        signal: AbortSignal.timeout(8000),
-      },
-    )
-    if (response.ok) {
-      const data = await response.json()
-      translated = (data?.[0] ?? []).map((part) => part?.[0] ?? '').join('')
-    }
-  } catch {
-    /* пробуем запасной эндпоинт */
-  }
 
-  if (!translated) {
+  for (let attempt = 0; attempt < 2 && !translated; attempt++) {
     try {
       const response = await fetch(
-        `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=${target}&q=${query}`,
+        `https://translate.googleapis.com/translate_a/single?client=at&sl=auto&tl=${target}&dt=t&q=${query}`,
         {
           headers: { 'user-agent': 'Mozilla/5.0 (compatible; R3Index/1.0)' },
           signal: AbortSignal.timeout(8000),
@@ -409,15 +394,37 @@ async function translate(request, env) {
       )
       if (response.ok) {
         const data = await response.json()
-        const first = data?.[0]
-        translated = Array.isArray(first)
-          ? Array.isArray(first[0])
-            ? first.map((part) => part[0] ?? '').join('')
-            : String(first[0] ?? '')
-          : String(first ?? '')
+        translated = (data?.[0] ?? []).map((part) => part?.[0] ?? '').join('')
       }
     } catch {
-      /* ниже вернём 502 */
+      /* пробуем запасной эндпоинт */
+    }
+
+    if (!translated) {
+      try {
+        const response = await fetch(
+          `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=${target}&q=${query}`,
+          {
+            headers: { 'user-agent': 'Mozilla/5.0 (compatible; R3Index/1.0)' },
+            signal: AbortSignal.timeout(8000),
+          },
+        )
+        if (response.ok) {
+          const data = await response.json()
+          const first = data?.[0]
+          translated = Array.isArray(first)
+            ? Array.isArray(first[0])
+              ? first.map((part) => part[0] ?? '').join('')
+              : String(first[0] ?? '')
+            : String(first ?? '')
+        }
+      } catch {
+        /* ниже вернём 502 */
+      }
+    }
+
+    if (!translated && attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 500))
     }
   }
 
