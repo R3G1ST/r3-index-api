@@ -383,7 +383,7 @@ async function translate(request, env) {
   const query = encodeURIComponent(text)
   let translated = ''
 
-  for (let attempt = 0; attempt < 2 && !translated; attempt++) {
+  for (let attempt = 0; attempt < 3 && !translated; attempt++) {
     try {
       const response = await fetch(
         `https://translate.googleapis.com/translate_a/single?client=at&sl=auto&tl=${target}&dt=t&q=${query}`,
