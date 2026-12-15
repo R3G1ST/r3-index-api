@@ -15,7 +15,6 @@ Backend для [R3 Index](https://r3g1st.github.io/store-global/): поиск п
 ## Развёртывание
 
 ```bash
-cd worker
 npm i -g wrangler
 wrangler login
 
