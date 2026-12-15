@@ -71,6 +71,8 @@ Scope: `read:user public_repo` — нужен для чтения профиля
 | GET | `/me/stars` | Stars пользователя |
 | POST | `/star` | поставить/снять звезду |
 | POST | `/translate` | перевод текста через Google (кэш в D1) |
+| POST | `/admin/stats` | загрузка статистики (Bearer STATS_TOKEN) |
+| GET | `/admin/stats` | статистика для админа (сессия GitHub, логин ADMIN_LOGIN) |
 | GET | `/health` | проверка |
 
 ## Авто-добавление

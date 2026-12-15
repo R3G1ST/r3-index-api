@@ -6,6 +6,7 @@ compatibility_date = "2026-12-01"
 SITE_ORIGIN = "https://r3g1st.github.io"
 SITE_URL = "https://r3g1st.github.io/store-global"
 GITHUB_REPO = "R3G1ST/store-global"
+ADMIN_LOGIN = "R3G1ST"
 # true — топ-2 результата каждого поиска автоматически уходят в очередь
 AUTO_INGEST = "true"
 

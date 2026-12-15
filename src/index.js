@@ -439,7 +439,7 @@ async function translate(request, env) {
   return json({ translated, cached: false }, 200, env)
 }
 
-async function publicStats(request, env) {
+async function workerCounters(env) {
   const result = {
     ok: true,
     db: Boolean(env.DB),
@@ -454,9 +454,7 @@ async function publicStats(request, env) {
   if (env.DB) {
     const queue = await env.DB.prepare('SELECT COUNT(*) AS n FROM queue').first()
     const translations = await env.DB.prepare('SELECT COUNT(*) AS n FROM translations').first()
-    const sessions = await env.DB.prepare(
-      'SELECT COUNT(*) AS n FROM sessions WHERE created_at > ?',
-    )
+    const sessions = await env.DB.prepare('SELECT COUNT(*) AS n FROM sessions WHERE created_at > ?')
       .bind(Date.now() - 30 * DAY)
       .first()
     const lastAuto = await env.DB.prepare('SELECT value FROM meta WHERE key = ?')
@@ -467,7 +465,51 @@ async function publicStats(request, env) {
     result.sessions = Number(sessions?.n ?? 0)
     result.lastAuto = lastAuto?.value ? Number(lastAuto.value) : null
   }
-  return json(result, 200, env)
+  return result
+}
+
+async function ingestAdminStats(request, env) {
+  if (!env.DB) return json({ error: 'db' }, 503, env)
+  const auth = request.headers.get('authorization') || ''
+  if (!env.STATS_TOKEN || auth !== `Bearer ${env.STATS_TOKEN}`) {
+    return json({ error: 'forbidden' }, 403, env)
+  }
+  const text = await request.text()
+  if (text.length > 2_000_000) return json({ error: 'too large' }, 413, env)
+  try {
+    JSON.parse(text)
+  } catch {
+    return json({ error: 'bad json' }, 400, env)
+  }
+  await env.DB.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)')
+    .bind('admin_stats', text)
+    .run()
+  return json({ ok: true }, 200, env)
+}
+
+async function adminStats(request, env) {
+  const session = await sessionFrom(request, env)
+  if (!session) return json({ error: 'unauthorized' }, 401, env)
+
+  const adminLogin = String(env.ADMIN_LOGIN || 'R3G1ST').toLowerCase()
+  if (String(session.login || '').toLowerCase() !== adminLogin) {
+    return json({ error: 'forbidden' }, 403, env)
+  }
+
+  let stats = null
+  if (env.DB) {
+    const row = await env.DB.prepare('SELECT value FROM meta WHERE key = ?')
+      .bind('admin_stats')
+      .first()
+    if (row?.value) {
+      try {
+        stats = JSON.parse(row.value)
+      } catch {
+        stats = null
+      }
+    }
+  }
+  return json({ stats, worker: await workerCounters(env) }, 200, env)
 }
 
 export default {
@@ -529,8 +571,11 @@ export default {
       if (request.method === 'POST' && url.pathname === '/translate') {
         return await translate(request, env)
       }
-      if (request.method === 'GET' && url.pathname === '/public/stats') {
-        return await publicStats(request, env)
+      if (request.method === 'POST' && url.pathname === '/admin/stats') {
+        return await ingestAdminStats(request, env)
+      }
+      if (request.method === 'GET' && url.pathname === '/admin/stats') {
+        return await adminStats(request, env)
       }
     } catch (error) {
       return json({ error: String(error) }, 500, env)

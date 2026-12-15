@@ -52,6 +52,9 @@ jobs:
           if [ -n "$OAUTH_SECRET" ]; then
             printf '%s' "$OAUTH_SECRET" | npx --yes wrangler@4 secret put GITHUB_CLIENT_SECRET
           fi
+          if [ -n "$STATS_TOKEN" ]; then
+            printf '%s' "$STATS_TOKEN" | npx --yes wrangler@4 secret put STATS_TOKEN
+          fi
 
       - name: Health check
         run: curl -fsS --retry 5 --retry-delay 3 https://r3-index-api.r-links.workers.dev/health
