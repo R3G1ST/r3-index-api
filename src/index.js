@@ -439,6 +439,37 @@ async function translate(request, env) {
   return json({ translated, cached: false }, 200, env)
 }
 
+async function publicStats(request, env) {
+  const result = {
+    ok: true,
+    db: Boolean(env.DB),
+    oauth: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+    github: Boolean(env.GITHUB_TOKEN),
+    autoIngest: env.AUTO_INGEST === 'true',
+    queue: 0,
+    translations: 0,
+    sessions: 0,
+    lastAuto: null,
+  }
+  if (env.DB) {
+    const queue = await env.DB.prepare('SELECT COUNT(*) AS n FROM queue').first()
+    const translations = await env.DB.prepare('SELECT COUNT(*) AS n FROM translations').first()
+    const sessions = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM sessions WHERE created_at > ?',
+    )
+      .bind(Date.now() - 30 * DAY)
+      .first()
+    const lastAuto = await env.DB.prepare('SELECT value FROM meta WHERE key = ?')
+      .bind('lastAuto')
+      .first()
+    result.queue = Number(queue?.n ?? 0)
+    result.translations = Number(translations?.n ?? 0)
+    result.sessions = Number(sessions?.n ?? 0)
+    result.lastAuto = lastAuto?.value ? Number(lastAuto.value) : null
+  }
+  return json(result, 200, env)
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -497,6 +528,9 @@ export default {
       }
       if (request.method === 'POST' && url.pathname === '/translate') {
         return await translate(request, env)
+      }
+      if (request.method === 'GET' && url.pathname === '/public/stats') {
+        return await publicStats(request, env)
       }
     } catch (error) {
       return json({ error: String(error) }, 500, env)
