@@ -70,6 +70,7 @@ Scope: `read:user public_repo` — нужен для чтения профиля
 | GET | `/me/repos` | репозитории пользователя |
 | GET | `/me/stars` | Stars пользователя |
 | POST | `/star` | поставить/снять звезду |
+| POST | `/translate` | перевод текста через Google (кэш в D1) |
 | GET | `/health` | проверка |
 
 ## Авто-добавление

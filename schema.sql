@@ -23,3 +23,10 @@ CREATE TABLE IF NOT EXISTS meta (
 
 CREATE INDEX IF NOT EXISTS idx_sessions_created ON sessions (created_at);
 CREATE INDEX IF NOT EXISTS idx_queue_queued ON queue (queued_at);
+
+CREATE TABLE IF NOT EXISTS translations (
+  hash TEXT PRIMARY KEY,
+  target TEXT NOT NULL,
+  translated TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);

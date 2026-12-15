@@ -354,6 +354,82 @@ async function starRepo(request, env) {
   return json({ ok: response.ok, status: response.status }, response.ok ? 200 : 502, env)
 }
 
+async function sha256(value) {
+  const data = new TextEncoder().encode(value)
+  const digest = await crypto.subtle.digest('SHA-256', data)
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+async function translate(request, env) {
+  let body
+  try {
+    body = await request.json()
+  } catch {
+    return json({ error: 'bad json' }, 400, env)
+  }
+
+  const text = String(body?.text ?? '').slice(0, 4500)
+  const target = body?.target === 'en' ? 'en' : 'ru'
+  if (text.trim().length < 2) return json({ translated: text }, 200, env)
+
+  const hash = await sha256(`${target}:${text}`)
+  if (env.DB) {
+    const cached = await env.DB.prepare('SELECT translated FROM translations WHERE hash = ?')
+      .bind(hash)
+      .first()
+    if (cached?.translated) return json({ translated: cached.translated, cached: true }, 200, env)
+  }
+
+  const query = encodeURIComponent(text)
+  let translated = ''
+  try {
+    const response = await fetch(
+      `https://translate.googleapis.com/translate_a/single?client=at&sl=auto&tl=${target}&dt=t&q=${query}`,
+      {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; R3Index/1.0)' },
+        signal: AbortSignal.timeout(8000),
+      },
+    )
+    if (response.ok) {
+      const data = await response.json()
+      translated = (data?.[0] ?? []).map((part) => part?.[0] ?? '').join('')
+    }
+  } catch {
+    /* пробуем запасной эндпоинт */
+  }
+
+  if (!translated) {
+    try {
+      const response = await fetch(
+        `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=${target}&q=${query}`,
+        {
+          headers: { 'user-agent': 'Mozilla/5.0 (compatible; R3Index/1.0)' },
+          signal: AbortSignal.timeout(8000),
+        },
+      )
+      if (response.ok) {
+        const data = await response.json()
+        const first = data?.[0]
+        translated = Array.isArray(first)
+          ? first.map((part) => (Array.isArray(part) ? part[0] ?? '' : String(part ?? ''))).join('')
+          : String(first ?? '')
+      }
+    } catch {
+      /* ниже вернём 502 */
+    }
+  }
+
+  if (!translated) return json({ error: 'empty' }, 502, env)
+  if (env.DB) {
+    await env.DB.prepare(
+      'INSERT OR REPLACE INTO translations (hash, target, translated, created_at) VALUES (?, ?, ?, ?)',
+    )
+      .bind(hash, target, translated, Date.now())
+      .run()
+  }
+  return json({ translated, cached: false }, 200, env)
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -409,6 +485,9 @@ export default {
       }
       if (request.method === 'POST' && url.pathname === '/star') {
         return await starRepo(request, env)
+      }
+      if (request.method === 'POST' && url.pathname === '/translate') {
+        return await translate(request, env)
       }
     } catch (error) {
       return json({ error: String(error) }, 500, env)
