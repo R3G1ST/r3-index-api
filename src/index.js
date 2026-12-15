@@ -372,7 +372,7 @@ async function translate(request, env) {
   const target = body?.target === 'en' ? 'en' : 'ru'
   if (text.trim().length < 2) return json({ translated: text }, 200, env)
 
-  const hash = await sha256(`${target}:${text}`)
+  const hash = await sha256(`v2:${target}:${text}`)
   if (env.DB) {
     const cached = await env.DB.prepare('SELECT translated FROM translations WHERE hash = ?')
       .bind(hash)
