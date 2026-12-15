@@ -42,6 +42,7 @@ jobs:
           GH_PAT: ${{ secrets.GH_PAT }}
           OAUTH_ID: ${{ secrets.OAUTH_CLIENT_ID }}
           OAUTH_SECRET: ${{ secrets.OAUTH_CLIENT_SECRET }}
+          STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
         run: |
           if [ -n "$GH_PAT" ]; then
             printf '%s' "$GH_PAT" | npx --yes wrangler@4 secret put GITHUB_TOKEN
