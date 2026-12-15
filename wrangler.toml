@@ -1,0 +1,15 @@
+name = "r3-index-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+SITE_ORIGIN = "https://r3g1st.github.io"
+SITE_URL = "https://r3g1st.github.io/store-global"
+GITHUB_REPO = "R3G1ST/store-global"
+# true — топ-2 результата каждого поиска автоматически уходят в очередь
+AUTO_INGEST = "true"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "r3-index"
+database_id = "59296809-ef4a-4509-ba35-888b757dda04"
